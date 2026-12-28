@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>بوبوكس | Bobox</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { overflow: hidden; background: #0f172a; color: #fff; user-select: none; touch-action: none; }
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; z-index: 10;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      pointer-events: auto; background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px;
+    }
+    .btn {
+      pointer-events: auto; cursor: pointer; border: none; border-radius: 12px; padding: 10px 18px;
+      font-weight: 800; font-size: 14px; color: #0f172a; background: #38bdf8; transition: transform .12s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn.secondary { background: #f8fafc; }
+    #menu {
+      position: fixed; inset: 0; background: radial-gradient(circle at top, #1d4ed8 0%, #0f172a 70%);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 20;
+    }
+    .card {
+      width: min(560px, 100%); background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 24px; padding: 28px; box-shadow: 0 25px 60px rgba(0,0,0,0.45);
+    }
+    h1 { font-size: 36px; margin-bottom: 6px; }
+    p { color: #cbd5e1; margin-bottom: 18px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 18px; }
+    .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .swatch { width: 34px; height: 34px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; }
+    .swatch.active { border-color: #fff; transform: scale(1.08); }
+    .toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      background: rgba(16, 185, 129, 0.95); color: #06281e; font-weight: 800; padding: 8px 18px;
+      border-radius: 999px; opacity: 0; transition: opacity .25s ease; z-index: 30; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    .controls-wrap {
+      display: flex; justify-content: space-between; align-items: flex-end; width: 100%; padding: 6px 4px; pointer-events: none;
+    }
+    #joystick {
+      pointer-events: auto; position: relative; width: 112px; height: 112px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255,255,255,0.28); touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #stick {
+      width: 48px; height: 48px; border-radius: 50%; background: rgba(248, 250, 252, 0.9);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35); transform: translate(0, 0); pointer-events: none;
+    }
+    .action-btns { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
+    .jump-btn {
+      width: 84px; height: 84px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4);
+      background: rgba(56, 189, 248, 0.85); color: #0f172a; font-weight: 900; font-size: 16px;
+      cursor: pointer; touch-action: none; box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+    .jump-btn:active { transform: scale(0.92); background: #7dd3fc; }
+    .hint {
+      background: rgba(15, 23, 42, 0.65); padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #e2e8f0;
+    }
+    @media (min-width: 900px) {
+      .touch-only { opacity: 0.72; }
+    }
+  </style>
+</head>
+<body>
+  <div id="menu">
+    <div class="card">
+      <h1>بوبوكس (Bobox)</h1>
+      <p>تحكم سهل وسلس للكمبيوتر والجوال! اختر لون شخصيتك وطور اللعب. يتم حفظ تقدمك تلقائياً.</p>
+      <div class="swatches" id="swatches"></div>
+      <div class="grid">
+        <button class="btn" onclick="startGame('obby')">طور أوبي (Obby)</button>
+        <button class="btn secondary" onclick="startGame('sandbox')">طور المدينة (Sandbox)</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:#94a3b8;">
+        <span id="savedStats">أعلى مرحلة: 1 | العملات: 0</span>
+        <button class="btn" style="padding:6px 12px; font-size:12px; background:#f87171;" onclick="resetProgress()">تصفير الحفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud" style="display:none;">
+    <div class="top-bar">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div class="pill" id="modeLabel">الطور: أوبي</div>
+        <div class="pill" id="stageLabel">المرحلة: 1</div>
+        <div class="pill" id="coinsLabel">العملات: 0</div>
+      </div>
+      <button class="btn secondary" onclick="openMenu()">القائمة</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+      <div class="hint">WASD / الأسهم أو عصا التحكم • Space أو زر القفز • R للإعادة</div>
+      <div class="controls-wrap">
+        <div id="joystick" class="touch-only"><div id="stick"></div></div>
+        <div class="action-btns">
+          <button class="jump-btn touch-only" id="jumpBtn">قفز</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">تم حفظ التقدم تلقائياً</div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const STORAGE_KEY = 'bobox_save_v1';
+    const colors = ['#38bdf8', '#f97316', '#22c55e', '#e11d48', '#a855f7', '#eab308'];
+
+    const saveData = loadSave();
+    let currentMode = 'obby';
+    let playing = false;
+    let scene, camera, renderer, player, platforms = [], coinMeshes = [];
+    let keys = {};
+
+    let velX = 0, velZ = 0, velY = 0;
+    let grounded = false;
+    let coyoteTimer = 0;
+    let jumpBufferTimer = 0;
+    let joyX = 0, joyY = 0;
+    let lastTime = performance.now();
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : { color: colors[0], stage: 1, coins: 0 };
+      } catch {
+        return { color: colors[0], stage: 1, coins: 0 };
+      }
+    }
+
+    function persistSave(showToast = true) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch {}
+      updateStatsUI();
+      if (showToast) {
+        const t = document.getElementById('toast');
+        t.classList.add('show');
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => t.classList.remove('show'), 1400);
+      }
+    }
+
+    function updateStatsUI() {
+      document.getElementById('savedStats').textContent = `أعلى مرحلة: ${saveData.stage} | العملات: ${saveData.coins}`;
+      document.getElementById('stageLabel').textContent = `المرحلة: ${saveData.stage}`;
+      document.getElementById('coinsLabel').textContent = `العملات: ${saveData.coins}`;
+    }
+
+    function resetProgress() {
+      saveData.stage = 1; saveData.coins = 0; saveData.color = colors[0];
+      persistSave(true); renderSwatches();
+    }
+
+    function renderSwatches() {
+      const wrap = document.getElementById('swatches');
+      wrap.innerHTML = '';
+      colors.forEach(hex => {
+        const el = document.createElement('button');
+        el.className = 'swatch' + (saveData.color === hex ? ' active' : '');
+        el.style.background = hex;
+        el.onclick = () => {
+          saveData.color = hex; persistSave(false);
+          if (player) player.material.color.set(hex);
+          renderSwatches();
+        };
+        wrap.appendChild(el);
+      });
+    }
+
+    function initThree() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#7dd3fc');
+      camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      const light = new THREE.DirectionalLight(0xffffff, 1.25);
+      light.position.set(15, 30, 20);
+      scene.add(light);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+
+      player = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 1.8, 1.2),
+        new THREE.MeshStandardMaterial({ color: saveData.color })
+      );
+      scene.add(player);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function clearWorld() {
+      platforms.forEach(p => scene.remove(p));
+      coinMeshes.forEach(c => { if (c) scene.remove(c); });
+      platforms = []; coinMeshes = [];
+    }
+
+    function buildWorld(mode) {
+      clearWorld();
+      const addBox = (x, y, z, w, h, d, color) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+        m.position.set(x, y, z);
+        scene.add(m); platforms.push(m); return m;
+      };
+
+      if (mode === 'sandbox') {
+        addBox(0, -0.5, 0, 80, 1, 80, '#4ade80');
+        for (let i = 0; i < 14; i++) {
+          const angle = (i / 14) * Math.PI * 2;
+          addBox(Math.cos(angle) * 22, 2, Math.sin(angle) * 22, 5, 4, 5, i % 2 ? '#f8fafc' : '#fbbf24');
+        }
+      } else {
+        let z = 0;
+        for (let i = 0; i < 12 + saveData.stage * 2; i++) {
+          const color = i === 0 ? '#94a3b8' : (i % 5 === 0 ? '#22c55e' : '#38bdf8');
+          addBox((i % 3 - 1) * 2.8, i * 0.35, z, 6.4, 1, 6.4, color);
+          if (i > 0 && i % 2 === 0) {
+            const coin = new THREE.Mesh(
+              new THREE.TorusGeometry(0.6, 0.2, 8, 16),
+              new THREE.MeshStandardMaterial({ color: '#facc15' })
+            );
+            coin.position.set((i % 3 - 1) * 2.8, i * 0.35 + 1.6, z);
+            scene.add(coin); coinMeshes.push(coin);
+          }
+          z -= 8.0;
+        }
+      }
+
+      player.position.set(0, 2, 0);
+      velX = 0; velZ = 0; velY = 0;
+      grounded = false; coyoteTimer = 0; jumpBufferTimer = 0;
+    }
+
+    function startGame(mode) {
+      currentMode = mode; playing = true;
+      document.getElementById('menu').style.display = 'none';
+      document.getElementById('hud').style.display = 'flex';
+      document.getElementById('modeLabel').textContent = mode === 'obby' ? 'الطور: أوبي' : 'الطور: المدينة';
+      if (!renderer) initThree();
+      buildWorld(mode);
+      updateStatsUI();
+      lastTime = performance.now();
+    }
+
+    function openMenu() {
+      playing = false;
+      document.getElementById('menu').style.display = 'flex';
+      document.getElementById('hud').style.display = 'none';
+      updateStatsUI();
+    }
+
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Space' && !keys['Space']) jumpBufferTimer = 0.14;
+      keys[e.code] = true;
+      if (e.code === 'KeyR' && playing) buildWorld(currentMode);
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    const joystick = document.getElementById('joystick');
+    const stick = document.getElementById('stick');
+    let joyActive = false;
+    function updateJoy(clientX, clientY) {
+      const rect = joystick.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = 38;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      stick.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyX = dx / maxR;
+      joyY = dy / maxR;
+    }
+    joystick.addEventListener('pointerdown', e => {
+      joyActive = true; joystick.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY);
+    });
+    joystick.addEventListener('pointermove', e => { if (joyActive) updateJoy(e.clientX, e.clientY); });
+    const endJoy = () => { joyActive = false; joyX = 0; joyY = 0; stick.style.transform = 'translate(0, 0)'; };
+    joystick.addEventListener('pointerup', endJoy);
+    joystick.addEventListener('pointercancel', endJoy);
+
+    const jumpBtn = document.getElementById('jumpBtn');
+    jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); jumpBufferTimer = 0.14; });
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      if (!playing || !renderer) return;
+
+      let inX = joyX;
+      let inZ = joyY;
+      if (keys['KeyW'] || keys['ArrowUp']) inZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) inZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
+
+      const len = Math.hypot(inX, inZ);
+      if (len > 1) { inX /= len; inZ /= len; }
+
+      const maxSpeed = 13.5;
+      const accel = grounded ? 14 : 8.5;
+      const targetVX = inX * maxSpeed;
+      const targetVZ = inZ * maxSpeed;
+      const blend = 1 - Math.exp(-accel * dt);
+      velX += (targetVX - velX) * blend;
+      velZ += (targetVZ - velZ) * blend;
+
+      if (grounded) coyoteTimer = 0.14;
+      else coyoteTimer = Math.max(0, coyoteTimer - dt);
+
+      if (jumpBufferTimer > 0) {
+        jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+        if (coyoteTimer > 0) {
+          velY = 12.2;
+          grounded = false;
+          coyoteTimer = 0;
+          jumpBufferTimer = 0;
+        }
+      }
+
+      velY -= 29 * dt;
+
+      player.position.x += velX * dt;
+      player.position.z += velZ * dt;
+      player.position.y += velY * dt;
+
+      player.rotation.z = -velX * 0.015;
+      player.rotation.x = velZ * 0.015;
+
+      grounded = false;
+      for (const p of platforms) {
+        const halfW = p.geometry.parameters.width / 2 + 0.6;
+        const halfD = p.geometry.parameters.depth / 2 + 0.6;
+        const topY = p.position.y + p.geometry.parameters.height / 2;
+        if (
+          Math.abs(player.position.x - p.position.x) < halfW &&
+          Math.abs(player.position.z - p.position.z) < halfD &&
+          player.position.y - 0.9 <= topY &&
+          player.position.y - 0.9 >= topY - 0.85 &&
+          velY <= 0
+        ) {
+          player.position.y = topY + 0.9;
+          velY = 0;
+          grounded = true;
+        }
+      }
+
+      coinMeshes.forEach((c, idx) => {
+        if (!c) return;
+        c.rotation.y += 2.6 * dt;
+        if (c.position.distanceTo(player.position) < 2.0) {
+          scene.remove(c); coinMeshes[idx] = null;
+          saveData.coins += 10;
+          if (saveData.coins % 50 === 0) saveData.stage += 1;
+          persistSave(true);
+        }
+      });
+
+      if (player.position.y < -14) buildWorld(currentMode);
+
+      const camTarget = new THREE.Vector3(player.position.x, player.position.y + 6.2, player.position.z + 10.5);
+      camera.position.lerp(camTarget, 1 - Math.exp(-8 * dt));
+      camera.lookAt(player.position.x, player.position.y + 1.0, player.position.z - 2.0);
+      renderer.render(scene, camera);
+    }
+
+    renderSwatches();
+    updateStatsUI();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
